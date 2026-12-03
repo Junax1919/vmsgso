@@ -1043,14 +1043,60 @@
       color: hsl(var(--success))
     }
 
-    .freq-badge-abnormal {
-      background: hsl(var(--destructive) / .11);
+    .freq-badge-abnormal,
+    .freq-badge-high {
+      background: hsl(var(--destructive) / .12);
       color: hsl(var(--destructive))
+    }
+
+    .freq-badge-medium {
+      background: hsl(var(--warning) / .18);
+      color: hsl(28 80% 34%)
+    }
+
+    .freq-badge-low {
+      background: hsl(var(--brand) / .12);
+      color: hsl(var(--brand))
     }
 
     .freq-badge-single {
       background: hsl(215 16% 90%);
       color: hsl(215 16% 40%)
+    }
+
+    tr.freq-row-flagged {
+      cursor: pointer
+    }
+
+    tr.freq-row-flagged:hover td {
+      background: hsl(var(--warning) / .08)
+    }
+
+    tr.freq-reason-row td {
+      background: hsl(var(--muted) / .55);
+      padding: .5rem .875rem .6rem;
+      font-size: .8rem;
+      color: hsl(var(--foreground))
+    }
+
+    tr.freq-reason-row:hover td {
+      background: hsl(var(--muted) / .55)
+    }
+
+    .freq-reason-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: .4rem;
+      padding: .25rem .6rem;
+      border-radius: calc(var(--radius) - 4px);
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      color: hsl(var(--muted-foreground))
+    }
+
+    .freq-reason-pill strong {
+      color: hsl(var(--foreground));
+      font-weight: 600
     }
 
     .freq-filter-bar {
@@ -1474,12 +1520,13 @@
                   <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><path d="M3 3v18h18"/><path d="m7 16 4-4 4 4 4-4"/></svg>
                   Refueling Frequency Report
                 </h3>
-                <p class="text-xs text-slate-400 mt-0.5" style="margin-left:1.2rem">Tracks how often each vehicle is refueled &mdash; flags overly frequent fill-ups (&lt;&thinsp;3&thinsp;days apart)</p>
+                <p class="text-xs text-slate-400 mt-0.5" style="margin-left:1.2rem">Detects irregular refueling patterns &amp; potential siphoning by combining time intervals and fuel volume</p>
               </div>
-              <div class="flex items-center gap-2">
+              <div class="flex flex-wrap items-center gap-2">
                 <span class="text-xs text-slate-400">Summary:</span>
-                <span class="freq-badge freq-badge-abnormal" id="freqFlagCount" title="Vehicles with at least one refuel gap shorter than 3 days">-- flagged</span>
-                <span class="freq-badge freq-badge-normal" id="freqNormalCount" title="Vehicles with normal refueling intervals">-- normal</span>
+                <span class="freq-badge freq-badge-high" id="freqHighCount" title="Vehicles with critical interval (&lt; 3d) or combined frequency + volume anomalies">-- high risk</span>
+                <span class="freq-badge freq-badge-medium" id="freqMediumCount" title="Vehicles with short interval + large liters or 7-day high-volume bursts">-- medium risk</span>
+                <span class="freq-badge freq-badge-normal" id="freqNormalCount" title="Vehicles within normal refueling intervals and volumes">-- normal</span>
               </div>
             </div>
 
@@ -1492,14 +1539,15 @@
             <!-- Filter bar -->
             <div class="freq-filter-bar" id="freqFilterBar">
               <span class="text-xs font-medium text-slate-500">Filter:</span>
-              <button class="freq-filter-btn active" data-freq-filter="all" onclick="Dash.setFreqFilter('all')">All Vehicles</button>
-              <button class="freq-filter-btn" data-freq-filter="abnormal" onclick="Dash.setFreqFilter('abnormal')">
+              <button class="freq-filter-btn active" data-freq-filter="all" onclick="Dash.setFreqFilter('all')">All</button>
+              <button class="freq-filter-btn" data-freq-filter="high" onclick="Dash.setFreqFilter('high')">
                 <span style="display:inline-flex;align-items:center;gap:.25rem">
                   <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-                  Flagged Only
+                  High Risk
                 </span>
               </button>
-              <button class="freq-filter-btn" data-freq-filter="normal" onclick="Dash.setFreqFilter('normal')">Normal Only</button>
+              <button class="freq-filter-btn" data-freq-filter="medium" onclick="Dash.setFreqFilter('medium')">Medium Risk</button>
+              <button class="freq-filter-btn" data-freq-filter="normal" onclick="Dash.setFreqFilter('normal')">Normal</button>
               <div style="margin-left:auto;display:flex;align-items:center;gap:.4rem">
                 <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:hsl(var(--muted-foreground))"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
                 <input type="text" id="freqSearch" class="input" style="max-width:200px;padding:.3rem .6rem;font-size:.8rem" placeholder="Search vehicle..." oninput="Dash.applyFreqFilter()" />
@@ -3329,12 +3377,21 @@
         applyFreqFilter: function () {
           var search = (document.getElementById('freqSearch').value || '').trim().toLowerCase();
           var rows = _freqData.filter(function (r) {
-            if (_freqFilter === 'abnormal' && !r.abnormal) return false;
-            if (_freqFilter === 'normal' && r.abnormal) return false;
-            if (search && r.vehicleLabel.toLowerCase().indexOf(search) === -1) return false;
+            var risk = r.riskLevel || (r.abnormal ? 'High' : 'Normal');
+            if (_freqFilter === 'high' && risk !== 'High') return false;
+            if (_freqFilter === 'medium' && risk !== 'Medium') return false;
+            if (_freqFilter === 'normal' && (risk === 'High' || risk === 'Medium')) return false;
+            if (search) {
+              var hay = (String(r.deptCode || '') + ' ' + String(r.vehicleLabel || '')).toLowerCase();
+              if (hay.indexOf(search) === -1) return false;
+            }
             return true;
           });
           renderFreqRows_(rows);
+        },
+        toggleFreqReason: function (vid) {
+          var row = document.querySelector('tr.freq-reason-row[data-reason-for="' + CSS.escape(String(vid)) + '"]');
+          if (row) row.classList.toggle('hidden');
         }
       };
 
@@ -3375,20 +3432,30 @@
         });
         if (document.getElementById('freqSearch')) document.getElementById('freqSearch').value = '';
 
-        var abnormalCount = _freqData.filter(function (r) { return r.abnormal; }).length;
-        var normalCount = _freqData.filter(function (r) { return !r.abnormal && r.minIntervalDays !== null; }).length;
+        var highCount = _freqData.filter(function (r) { return (r.riskLevel || (r.abnormal ? 'High' : 'Normal')) === 'High'; }).length;
+        var mediumCount = _freqData.filter(function (r) { return r.riskLevel === 'Medium'; }).length;
+        var normalCount = _freqData.filter(function (r) {
+          var risk = r.riskLevel || (r.abnormal ? 'High' : 'Normal');
+          return risk !== 'High' && risk !== 'Medium' && r.minIntervalDays !== null;
+        }).length;
 
-        var flagEl = document.getElementById('freqFlagCount');
+        var highEl = document.getElementById('freqHighCount');
+        var medEl = document.getElementById('freqMediumCount');
         var normEl = document.getElementById('freqNormalCount');
-        if (flagEl) flagEl.textContent = abnormalCount + ' flagged';
+        if (highEl) highEl.textContent = highCount + ' high risk';
+        if (medEl) medEl.textContent = mediumCount + ' medium risk';
         if (normEl) normEl.textContent = normalCount + ' normal';
 
         // Alert banner
         var banner = document.getElementById('freqAlertBanner');
         var alertText = document.getElementById('freqAlertText');
+        var flaggedTotal = highCount + mediumCount;
         if (banner && alertText) {
-          if (abnormalCount > 0) {
-            alertText.textContent = abnormalCount + ' vehicle' + (abnormalCount > 1 ? 's have' : ' has') + ' at least one refueling gap shorter than 3 days — review these records for accuracy or potential misuse.';
+          if (flaggedTotal > 0) {
+            var parts = [];
+            if (highCount > 0) parts.push(highCount + ' high-risk');
+            if (mediumCount > 0) parts.push(mediumCount + ' medium-risk');
+            alertText.textContent = parts.join(' and ') + ' vehicle' + (flaggedTotal > 1 ? 's' : '') + ' flagged for irregular refueling frequency or volume — click any flagged row to inspect the reason.';
             banner.style.display = 'flex';
           } else {
             banner.style.display = 'none';
@@ -3413,29 +3480,37 @@
         (state.departments || []).forEach(function (d) { deptCodeById[d.deptId] = String(d.deptCode || '').trim(); });
 
         tbody.innerHTML = rows.map(function (r) {
-          var badge, statusTitle;
+          var risk = r.riskLevel || (r.abnormal ? 'High' : 'Normal');
+          var isFlagged = risk === 'High' || risk === 'Medium';
+          var reason = r.reason || (r.minIntervalDays === null
+            ? 'Only one recorded fill-up — no interval to compute'
+            : (r.abnormal ? ('Min gap of ' + r.minIntervalDays + ' days is below the 3-day threshold') : 'All refueling intervals are within normal range'));
+
+          var badge;
           if (r.minIntervalDays === null) {
-            badge = '<span class="freq-badge freq-badge-single" title="Only one recorded fill-up">Single</span>';
-            statusTitle = 'Only one recorded fill-up — no interval to compute';
-          } else if (r.abnormal) {
-            badge = '<span class="freq-badge freq-badge-abnormal" title="One or more refueling gaps shorter than 3 days">&#9888; Flagged</span>';
-            statusTitle = 'Min gap of ' + r.minIntervalDays + ' days is below the 3-day threshold';
+            badge = '<span class="freq-badge freq-badge-single" title="' + esc(reason) + '">Single</span>';
+          } else if (risk === 'High') {
+            badge = '<span class="freq-badge freq-badge-high" title="' + esc(reason) + '">&#9888; High</span>';
+          } else if (risk === 'Medium') {
+            badge = '<span class="freq-badge freq-badge-medium" title="' + esc(reason) + '">&#9679; Medium</span>';
           } else {
-            badge = '<span class="freq-badge freq-badge-normal" title="All refueling intervals are within normal range">&#10003; Normal</span>';
-            statusTitle = 'All refueling intervals are within normal range';
+            badge = '<span class="freq-badge freq-badge-normal" title="' + esc(reason) + '">&#10003; Normal</span>';
           }
 
           var avgStr = r.avgIntervalDays !== null ? r.avgIntervalDays + ' d' : '—';
-          var minStr = r.minIntervalDays !== null
-            ? ('<span style="' + (r.abnormal ? 'color:hsl(var(--destructive));font-weight:600' : '') + '">' + r.minIntervalDays + ' d</span>')
-            : '—';
+          var minColor = risk === 'High' ? 'color:hsl(var(--destructive));font-weight:600'
+            : (risk === 'Medium' ? 'color:hsl(28 80% 34%);font-weight:600' : '');
+          var minStr = r.minIntervalDays !== null ? ('<span style="' + minColor + '">' + r.minIntervalDays + ' d</span>') : '—';
 
           var lastFill = r.lastFillDate ? new Date(r.lastFillDate).toLocaleDateString('en-PH', { year: 'numeric', month: 'short', day: 'numeric' }) : '—';
           var deptCode = String(r.deptCode || '').trim() || deptCodeById[r.departmentId] || '';
+          var rowAttrs = isFlagged
+            ? ' class="freq-row-flagged" onclick="Dash.toggleFreqReason(\'' + esc(r.vehicleId) + '\')" title="' + esc(reason + ' (Click to expand)') + '"'
+            : ' title="' + esc(reason) + '"';
 
-          return '<tr title="' + esc(statusTitle) + '">' +
+          var html = '<tr' + rowAttrs + '>' +
             '<td class="whitespace-nowrap">' + (esc(deptCode) || '—') + '</td>' +
-            '<td style="font-weight:500">' + esc(r.vehicleLabel) + '</td>' +
+            '<td style="font-weight:500">' + esc(r.vehicleLabel) + (isFlagged ? ' <span class="text-xs text-slate-400" style="font-weight:400">&#9662;</span>' : '') + '</td>' +
             '<td style="text-align:center">' + r.fillCount + '</td>' +
             '<td style="text-align:right;color:hsl(var(--muted-foreground))">' + avgStr + '</td>' +
             '<td style="text-align:right">' + minStr + '</td>' +
@@ -3443,6 +3518,13 @@
             '<td style="text-align:right;color:hsl(var(--muted-foreground));font-size:.8rem">' + lastFill + '</td>' +
             '<td>' + badge + '</td>' +
             '</tr>';
+
+          if (isFlagged) {
+            html += '<tr class="freq-reason-row hidden" data-reason-for="' + esc(r.vehicleId) + '">' +
+              '<td colspan="8"><div class="freq-reason-pill"><strong>Flag Reason:</strong><span>' + esc(reason) + '</span></div></td>' +
+              '</tr>';
+          }
+          return html;
         }).join('');
       }
 
@@ -3451,7 +3533,16 @@
        * simulation so the Dashboard panel works identically without a backend connection.
        */
       function computeRefuelingFrequencyLocal_(txns, vehicles, departments) {
-        var ABNORMAL_DAYS = 3;
+        var CONFIG = {
+          CRITICAL_INTERVAL_DAYS: 3,
+          SHORT_INTERVAL_DAYS: 5,
+          WINDOW_DAYS: 7,
+          WINDOW_MIN_FILLS: 2,
+          HIGH_VOL_WINDOW_MULTIPLIER: 2.2,
+          LARGE_FILL_LITERS: 60,
+          SHORT_INT_AVG_MULTIPLIER: 1.25
+        };
+        var MS_PER_DAY = 86400000;
         var vehById = {};
         (vehicles || []).forEach(function (v) { vehById[v.vehicleId] = v; });
         var deptCodeById = {};
@@ -3459,35 +3550,83 @@
 
         var byVeh = {}, litersByVeh = {};
         txns.forEach(function (t) {
+          var dt = new Date(t.invoiceDate);
+          if (isNaN(dt.getTime())) return;
+          var liters = Number(t.liters) || 0;
           if (!byVeh[t.vehicleId]) byVeh[t.vehicleId] = [];
-          byVeh[t.vehicleId].push(new Date(t.invoiceDate));
-          litersByVeh[t.vehicleId] = (litersByVeh[t.vehicleId] || 0) + Number(t.liters);
+          byVeh[t.vehicleId].push({ date: dt, liters: liters });
+          litersByVeh[t.vehicleId] = (litersByVeh[t.vehicleId] || 0) + liters;
         });
 
         var result = [];
         Object.keys(byVeh).forEach(function (vid) {
-          var dates = byVeh[vid].sort(function (a, b) { return a - b; });
+          var entries = byVeh[vid].sort(function (a, b) { return a.date - b.date; });
           var v = vehById[vid] || {};
           var label = ((v.brand || '') + ' (' + (v.plateNo || vid) + ')').trim();
           var deptId = v.departmentId || '';
           var deptCode = deptCodeById[deptId] || '';
-          var avgInterval = null, minInterval = null;
-          if (dates.length > 1) {
+          var totalLiters = Math.round((litersByVeh[vid] || 0) * 100) / 100;
+          var avgLiters = entries.length ? (totalLiters / entries.length) : 0;
+
+          var avgInterval = null, minInterval = null, fillsPerWeek = null;
+          var shortLargeHit = null, windowBurstHit = null;
+          if (entries.length > 1) {
             var gaps = [];
-            for (var i = 1; i < dates.length; i++) {
-              var diff = Math.round(((dates[i] - dates[i - 1]) / 86400000) * 10) / 10;
+            for (var i = 1; i < entries.length; i++) {
+              var diff = Math.round(((entries[i].date - entries[i - 1].date) / MS_PER_DAY) * 10) / 10;
               gaps.push(diff);
+              if (diff < CONFIG.SHORT_INTERVAL_DAYS) {
+                var secondLiters = entries[i].liters;
+                var isLarge = secondLiters >= CONFIG.LARGE_FILL_LITERS
+                  || (avgLiters > 0 && secondLiters > avgLiters * CONFIG.SHORT_INT_AVG_MULTIPLIER);
+                if (isLarge && (!shortLargeHit || secondLiters > shortLargeHit.liters)) {
+                  shortLargeHit = { gap: diff, liters: Math.round(secondLiters * 10) / 10 };
+                }
+              }
             }
             var sum = gaps.reduce(function (s, g) { return s + g; }, 0);
             avgInterval = Math.round((sum / gaps.length) * 10) / 10;
             minInterval = Math.round(Math.min.apply(null, gaps) * 10) / 10;
+            fillsPerWeek = avgInterval > 0 ? Math.round((7 / avgInterval) * 10) / 10 : entries.length;
+
+            var left = 0, windowLiters = 0;
+            for (var right = 0; right < entries.length; right++) {
+              windowLiters += entries[right].liters;
+              while ((entries[right].date - entries[left].date) / MS_PER_DAY > CONFIG.WINDOW_DAYS) {
+                windowLiters -= entries[left].liters;
+                left++;
+              }
+              var windowCount = right - left + 1;
+              if (windowCount >= CONFIG.WINDOW_MIN_FILLS && avgLiters > 0 && windowLiters > avgLiters * CONFIG.HIGH_VOL_WINDOW_MULTIPLIER) {
+                if (!windowBurstHit || windowLiters > windowBurstHit.liters) {
+                  windowBurstHit = { count: windowCount, liters: Math.round(windowLiters * 10) / 10 };
+                }
+              }
+            }
           }
+
+          var hasCriticalGap = minInterval !== null && minInterval < CONFIG.CRITICAL_INTERVAL_DAYS;
+          var reasons = [];
+          if (hasCriticalGap) reasons.push('Refilled after ' + minInterval + ' d (< ' + CONFIG.CRITICAL_INTERVAL_DAYS + 'd threshold)');
+          if (windowBurstHit) reasons.push(windowBurstHit.count + ' fills (' + windowBurstHit.liters + ' L) in ' + CONFIG.WINDOW_DAYS + 'd vs ' + (Math.round(avgLiters * 10) / 10) + ' L avg');
+          if (shortLargeHit) reasons.push('Short ' + shortLargeHit.gap + ' d gap followed by large ' + shortLargeHit.liters + ' L fill');
+
+          var riskLevel = 'Normal';
+          if (hasCriticalGap || (windowBurstHit && shortLargeHit)) riskLevel = 'High';
+          else if (windowBurstHit || shortLargeHit) riskLevel = 'Medium';
+
+          var reason = entries.length <= 1
+            ? 'Single recorded fill-up — no interval to compare'
+            : (reasons.length ? reasons.join('; ') : 'All refueling intervals and volumes are within normal range');
+
           result.push({
-            vehicleId: vid, vehicleLabel: label, departmentId: deptId, deptCode: deptCode, fillCount: dates.length,
-            lastFillDate: dates[dates.length - 1].toISOString(),
-            avgIntervalDays: avgInterval, minIntervalDays: minInterval,
-            totalLiters: Math.round((litersByVeh[vid] || 0) * 100) / 100,
-            abnormal: minInterval !== null && minInterval < ABNORMAL_DAYS
+            vehicleId: vid, vehicleLabel: label, departmentId: deptId, deptCode: deptCode, fillCount: entries.length,
+            lastFillDate: entries[entries.length - 1].date.toISOString(),
+            avgIntervalDays: avgInterval, minIntervalDays: minInterval, fillsPerWeek: fillsPerWeek,
+            totalLiters: totalLiters,
+            abnormal: riskLevel === 'High' || riskLevel === 'Medium',
+            riskLevel: riskLevel,
+            reason: reason
           });
         });
         result.sort(function (a, b) { return b.fillCount - a.fillCount; });
