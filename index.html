@@ -1195,6 +1195,23 @@
       white-space: nowrap
     }
 
+    .freq-reason-lines {
+      display: flex;
+      flex-direction: column;
+      gap: .3rem
+    }
+
+    .freq-lang-tag {
+      display: inline-block;
+      font-size: .6875rem;
+      font-weight: 700;
+      letter-spacing: .04em;
+      padding: .05rem .35rem;
+      border-radius: 4px;
+      background: hsl(0 0% 0% / .06);
+      margin-right: .35rem
+    }
+
     .freq-filter-bar {
       display: flex;
       flex-wrap: wrap;
@@ -3595,6 +3612,15 @@
         renderFreqRows_(_freqData);
       }
 
+      function formatCebuanoFlagReason_(reason) {
+        var ceb = String(reason || '')
+          .replace(/Refilled after ([\d.]+) d \(< ([\d.]+)d threshold\)/g, 'Nagpatubil pag-usab human sa $1 ka adlaw (< $2 ka adlaw nga limit)')
+          .replace(/(\d+) fills \(([\d.]+) L\) in (\d+)d vs ([\d.]+) L avg/g, '$1 ka patubil ($2 L) sulod sa $3 ka adlaw kumpara sa $4 L nga average')
+          .replace(/Short ([\d.]+) d gap followed by large ([\d.]+) L fill/g, 'Mubo nga $1 ka adlaw nga agwat nga gisundan og dakong patubil nga $2 L')
+          .replace(/Min gap of ([\d.]+) days is below the 3-day threshold/g, 'Ang kinamub-ang agwat nga $1 ka adlaw ubos sa 3 ka adlaw nga limit');
+        return ceb + ' — gi-flag alang sa audit tungod kay ang mubo nga agwat sa pagpatubil o sobra sa kasagarang kadaghanon sa gasolina mahimong timailhan sa nadoble nga rekord o pag-siphon sa gasolina.';
+      }
+
       function renderFreqRows_(rows) {
         var tbody = document.getElementById('freqTableBody');
         var empty = document.getElementById('freqEmpty');
@@ -3655,13 +3681,21 @@
           var lastFill = r.lastFillDate ? new Date(r.lastFillDate).toLocaleDateString('en-PH', { year: 'numeric', month: 'short', day: 'numeric' }) : '—';
           var deptCode = String(r.deptCode || '').trim() || deptCodeById[r.departmentId] || '';
 
-          // Short explanation text tailored for the expanded drawer
+          // Short explanation text tailored for the expanded drawer (English + Cebuano for flagged records)
           var reasonHeading = risk === 'High' ? 'High Risk Flag:'
             : (risk === 'Medium' ? 'Medium Risk Flag:' : 'Status Note:');
           var reasonClass = risk === 'High' ? ' is-high' : (risk === 'Medium' ? ' is-medium' : '');
-          var explanation = isFlagged
-            ? reason + ' — flagged for audit because short intervals or above-average fuel volume can indicate duplicate entries or fuel siphoning.'
-            : reason;
+          var reasonBodyHtml;
+          if (isFlagged) {
+            var enText = reason + ' — flagged for audit because short intervals or above-average fuel volume can indicate duplicate entries or fuel siphoning.';
+            var cebText = formatCebuanoFlagReason_(reason);
+            reasonBodyHtml = '<div class="freq-reason-lines">' +
+              '<div><span class="freq-lang-tag">EN</span>' + esc(enText) + '</div>' +
+              '<div><span class="freq-lang-tag">CEB</span>' + esc(cebText) + '</div>' +
+              '</div>';
+          } else {
+            reasonBodyHtml = '<span>' + esc(reason) + '</span>';
+          }
 
           var mainRow = '<tr class="freq-row' + (isExpanded ? ' is-expanded' : '') + '" data-vid="' + esc(r.vehicleId) + '" aria-expanded="' + (isExpanded ? 'true' : 'false') + '" title="Click to expand details">' +
             '<td class="whitespace-nowrap"><span style="display:inline-flex;align-items:center;gap:.4rem">' + chevronSvg + '<span>' + (esc(deptCode) || '—') + '</span></span></td>' +
@@ -3683,7 +3717,7 @@
               '<div class="freq-detail-metric"><div class="freq-detail-label">Total Liters</div><div class="freq-detail-val">' + totalLitersStr + '</div></div>' +
               '<div class="freq-detail-metric"><div class="freq-detail-label">Last Fill Date</div><div class="freq-detail-val">' + lastFill + '</div></div>' +
             '</div>' +
-            '<div class="freq-reason-banner' + reasonClass + '"><strong>' + reasonHeading + '</strong><span>' + esc(explanation) + '</span></div>' +
+            '<div class="freq-reason-banner' + reasonClass + '"><strong>' + reasonHeading + '</strong>' + reasonBodyHtml + '</div>' +
             '</div></div></div></td>' +
             '</tr>';
 
