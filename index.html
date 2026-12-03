@@ -1064,39 +1064,135 @@
       color: hsl(215 16% 40%)
     }
 
-    tr.freq-row-flagged {
-      cursor: pointer
+    /* Click-to-expand accordion rows & smooth chevron animation */
+    tr.freq-row {
+      cursor: pointer;
+      transition: background-color .15s ease
     }
 
-    tr.freq-row-flagged:hover td {
-      background: hsl(var(--warning) / .08)
+    tr.freq-row:hover td {
+      background: hsl(var(--brand) / .05)
     }
 
-    tr.freq-reason-row td {
-      background: hsl(var(--muted) / .55);
-      padding: .5rem .875rem .6rem;
-      font-size: .8rem;
+    tr.freq-row.is-expanded td {
+      background: hsl(var(--brand) / .06);
+      border-bottom-color: transparent
+    }
+
+    .freq-chevron {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 14px;
+      height: 14px;
+      color: hsl(var(--muted-foreground));
+      transition: transform .22s ease, color .15s ease;
+      flex-shrink: 0;
+      vertical-align: middle
+    }
+
+    tr.freq-row.is-expanded .freq-chevron {
+      transform: rotate(90deg);
+      color: hsl(var(--brand))
+    }
+
+    tr.freq-detail-row td {
+      padding: 0;
+      border-bottom: 0;
+      background: hsl(var(--muted) / .45)
+    }
+
+    tr.freq-detail-row.is-open td {
+      border-bottom: 1px solid hsl(var(--border))
+    }
+
+    tr.freq-detail-row:hover td {
+      background: hsl(var(--muted) / .45)
+    }
+
+    /* Smooth CSS-grid height slide without fixed max-height */
+    .freq-detail-collapse {
+      display: grid;
+      grid-template-rows: 0fr;
+      opacity: 0;
+      visibility: hidden;
+      transition: grid-template-rows .24s ease, opacity .18s ease, visibility .24s ease
+    }
+
+    tr.freq-detail-row.is-open .freq-detail-collapse {
+      grid-template-rows: 1fr;
+      opacity: 1;
+      visibility: visible
+    }
+
+    .freq-detail-inner {
+      overflow: hidden;
+      min-height: 0
+    }
+
+    .freq-detail-box {
+      padding: .75rem 1rem .875rem 2.25rem;
+      display: flex;
+      flex-direction: column;
+      gap: .625rem
+    }
+
+    .freq-detail-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: .625rem
+    }
+
+    .freq-detail-metric {
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: calc(var(--radius) - 4px);
+      padding: .45rem .65rem
+    }
+
+    .freq-detail-label {
+      font-size: .6875rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+      color: hsl(var(--muted-foreground));
+      margin-bottom: .15rem
+    }
+
+    .freq-detail-val {
+      font-size: .875rem;
+      font-weight: 600;
       color: hsl(var(--foreground))
     }
 
-    tr.freq-reason-row:hover td {
-      background: hsl(var(--muted) / .55)
-    }
-
-    .freq-reason-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: .4rem;
-      padding: .25rem .6rem;
+    .freq-reason-banner {
+      display: flex;
+      align-items: flex-start;
+      gap: .5rem;
+      padding: .5rem .75rem;
       border-radius: calc(var(--radius) - 4px);
       background: hsl(var(--card));
       border: 1px solid hsl(var(--border));
+      font-size: .8rem;
+      line-height: 1.4;
       color: hsl(var(--muted-foreground))
     }
 
-    .freq-reason-pill strong {
-      color: hsl(var(--foreground));
-      font-weight: 600
+    .freq-reason-banner.is-high {
+      background: hsl(var(--destructive) / .06);
+      border-color: hsl(var(--destructive) / .22);
+      color: hsl(var(--destructive))
+    }
+
+    .freq-reason-banner.is-medium {
+      background: hsl(var(--warning) / .10);
+      border-color: hsl(var(--warning) / .35);
+      color: hsl(28 80% 30%)
+    }
+
+    .freq-reason-banner strong {
+      font-weight: 700;
+      white-space: nowrap
     }
 
     .freq-filter-bar {
@@ -3329,7 +3425,8 @@
 
       /* ---------------- Dashboard ---------------- */
       var _freqData = [];   // full refueling-frequency dataset for client-side filtering
-      var _freqFilter = 'all'; // 'all' | 'abnormal' | 'normal'
+      var _freqFilter = 'all'; // 'all' | 'high' | 'medium' | 'normal'
+      var _expandedFreqId = null; // tracks the single currently expanded vehicle row (accordion)
 
       var Dash = {
         load: function (fetchFresh) {
@@ -3389,11 +3486,43 @@
           });
           renderFreqRows_(rows);
         },
-        toggleFreqReason: function (vid) {
-          var row = document.querySelector('tr.freq-reason-row[data-reason-for="' + CSS.escape(String(vid)) + '"]');
-          if (row) row.classList.toggle('hidden');
+        // Accordion toggle: clicking a row expands its detail drawer and collapses any other open row
+        toggleFreqRow: function (vid) {
+          var tbody = document.getElementById('freqTableBody');
+          if (!tbody) return;
+          var key = String(vid);
+          var isSame = (_expandedFreqId === key);
+
+          // Collapse whichever row is currently open
+          if (_expandedFreqId !== null) {
+            var prevMain = tbody.querySelector('tr.freq-row[data-vid="' + CSS.escape(_expandedFreqId) + '"]');
+            var prevDetail = tbody.querySelector('tr.freq-detail-row[data-detail-for="' + CSS.escape(_expandedFreqId) + '"]');
+            if (prevMain) {
+              prevMain.classList.remove('is-expanded');
+              prevMain.setAttribute('aria-expanded', 'false');
+            }
+            if (prevDetail) prevDetail.classList.remove('is-open');
+          }
+
+          if (isSame) {
+            _expandedFreqId = null;
+            return;
+          }
+
+          // Expand the newly selected row
+          var mainRow = tbody.querySelector('tr.freq-row[data-vid="' + CSS.escape(key) + '"]');
+          var detailRow = tbody.querySelector('tr.freq-detail-row[data-detail-for="' + CSS.escape(key) + '"]');
+          if (mainRow && detailRow) {
+            mainRow.classList.add('is-expanded');
+            mainRow.setAttribute('aria-expanded', 'true');
+            detailRow.classList.add('is-open');
+            _expandedFreqId = key;
+          } else {
+            _expandedFreqId = null;
+          }
         }
       };
+      window.Dash = Dash;
 
       function chartColors() { return ['#2563eb', '#0ea5e9', '#16a34a', '#f59e0b', '#dc2626', '#8b5cf6', '#0891b2']; }
       function renderTrendChart(data) {
@@ -3427,6 +3556,7 @@
       function renderFrequencyTable(data) {
         _freqData = data || [];
         _freqFilter = 'all';
+        _expandedFreqId = null;
         document.querySelectorAll('[data-freq-filter]').forEach(function (b) {
           b.classList.toggle('active', b.dataset.freqFilter === 'all');
         });
@@ -3455,7 +3585,7 @@
             var parts = [];
             if (highCount > 0) parts.push(highCount + ' high-risk');
             if (mediumCount > 0) parts.push(mediumCount + ' medium-risk');
-            alertText.textContent = parts.join(' and ') + ' vehicle' + (flaggedTotal > 1 ? 's' : '') + ' flagged for irregular refueling frequency or volume — click any flagged row to inspect the reason.';
+            alertText.textContent = parts.join(' and ') + ' vehicle' + (flaggedTotal > 1 ? 's' : '') + ' flagged for irregular refueling frequency or volume — click any row to inspect full metrics.';
             banner.style.display = 'flex';
           } else {
             banner.style.display = 'none';
@@ -3469,6 +3599,15 @@
         var tbody = document.getElementById('freqTableBody');
         var empty = document.getElementById('freqEmpty');
         if (!tbody) return;
+        if (!tbody.dataset.boundClick) {
+          tbody.dataset.boundClick = '1';
+          tbody.addEventListener('click', function (e) {
+            var row = e.target && e.target.closest ? e.target.closest('tr.freq-row') : null;
+            if (!row || !tbody.contains(row)) return;
+            var vid = row.getAttribute('data-vid');
+            if (vid !== null) Dash.toggleFreqRow(vid);
+          });
+        }
         if (!rows.length) {
           tbody.innerHTML = '';
           if (empty) empty.classList.remove('hidden');
@@ -3479,12 +3618,20 @@
         var deptCodeById = {};
         (state.departments || []).forEach(function (d) { deptCodeById[d.deptId] = String(d.deptCode || '').trim(); });
 
+        // Reset expanded state if the previously open vehicle is no longer in the filtered list
+        if (_expandedFreqId && !rows.some(function (r) { return String(r.vehicleId) === _expandedFreqId; })) {
+          _expandedFreqId = null;
+        }
+
+        var chevronSvg = '<svg class="freq-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>';
+
         tbody.innerHTML = rows.map(function (r) {
           var risk = r.riskLevel || (r.abnormal ? 'High' : 'Normal');
           var isFlagged = risk === 'High' || risk === 'Medium';
+          var isExpanded = _expandedFreqId === String(r.vehicleId);
           var reason = r.reason || (r.minIntervalDays === null
             ? 'Only one recorded fill-up — no interval to compute'
-            : (r.abnormal ? ('Min gap of ' + r.minIntervalDays + ' days is below the 3-day threshold') : 'All refueling intervals are within normal range'));
+            : (r.abnormal ? ('Min gap of ' + r.minIntervalDays + ' days is below the 3-day threshold') : 'All refueling intervals and volumes are within normal range'));
 
           var badge;
           if (r.minIntervalDays === null) {
@@ -3497,34 +3644,50 @@
             badge = '<span class="freq-badge freq-badge-normal" title="' + esc(reason) + '">&#10003; Normal</span>';
           }
 
-          var avgStr = r.avgIntervalDays !== null ? r.avgIntervalDays + ' d' : '—';
+          var avgStr = r.avgIntervalDays !== null ? r.avgIntervalDays + ' days' : '—';
+          var avgShort = r.avgIntervalDays !== null ? r.avgIntervalDays + ' d' : '—';
           var minColor = risk === 'High' ? 'color:hsl(var(--destructive));font-weight:600'
             : (risk === 'Medium' ? 'color:hsl(28 80% 34%);font-weight:600' : '');
-          var minStr = r.minIntervalDays !== null ? ('<span style="' + minColor + '">' + r.minIntervalDays + ' d</span>') : '—';
-
+          var minShort = r.minIntervalDays !== null ? ('<span style="' + minColor + '">' + r.minIntervalDays + ' d</span>') : '—';
+          var minFull = r.minIntervalDays !== null ? (r.minIntervalDays + ' days') : '—';
+          var fillsPerWeekStr = (r.fillsPerWeek !== null && r.fillsPerWeek !== undefined) ? (r.fillsPerWeek + ' / wk') : '—';
+          var totalLitersStr = Number(r.totalLiters).toLocaleString('en-PH', { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + ' L';
           var lastFill = r.lastFillDate ? new Date(r.lastFillDate).toLocaleDateString('en-PH', { year: 'numeric', month: 'short', day: 'numeric' }) : '—';
           var deptCode = String(r.deptCode || '').trim() || deptCodeById[r.departmentId] || '';
-          var rowAttrs = isFlagged
-            ? ' class="freq-row-flagged" onclick="Dash.toggleFreqReason(\'' + esc(r.vehicleId) + '\')" title="' + esc(reason + ' (Click to expand)') + '"'
-            : ' title="' + esc(reason) + '"';
 
-          var html = '<tr' + rowAttrs + '>' +
-            '<td class="whitespace-nowrap">' + (esc(deptCode) || '—') + '</td>' +
-            '<td style="font-weight:500">' + esc(r.vehicleLabel) + (isFlagged ? ' <span class="text-xs text-slate-400" style="font-weight:400">&#9662;</span>' : '') + '</td>' +
+          // Short explanation text tailored for the expanded drawer
+          var reasonHeading = risk === 'High' ? 'High Risk Flag:'
+            : (risk === 'Medium' ? 'Medium Risk Flag:' : 'Status Note:');
+          var reasonClass = risk === 'High' ? ' is-high' : (risk === 'Medium' ? ' is-medium' : '');
+          var explanation = isFlagged
+            ? reason + ' — flagged for audit because short intervals or above-average fuel volume can indicate duplicate entries or fuel siphoning.'
+            : reason;
+
+          var mainRow = '<tr class="freq-row' + (isExpanded ? ' is-expanded' : '') + '" data-vid="' + esc(r.vehicleId) + '" aria-expanded="' + (isExpanded ? 'true' : 'false') + '" title="Click to expand details">' +
+            '<td class="whitespace-nowrap"><span style="display:inline-flex;align-items:center;gap:.4rem">' + chevronSvg + '<span>' + (esc(deptCode) || '—') + '</span></span></td>' +
+            '<td style="font-weight:500">' + esc(r.vehicleLabel) + '</td>' +
             '<td style="text-align:center">' + r.fillCount + '</td>' +
-            '<td style="text-align:right;color:hsl(var(--muted-foreground))">' + avgStr + '</td>' +
-            '<td style="text-align:right">' + minStr + '</td>' +
-            '<td style="text-align:right">' + Number(r.totalLiters).toLocaleString('en-PH', {minimumFractionDigits:0,maximumFractionDigits:2}) + ' L</td>' +
+            '<td style="text-align:right;color:hsl(var(--muted-foreground))">' + avgShort + '</td>' +
+            '<td style="text-align:right">' + minShort + '</td>' +
+            '<td style="text-align:right">' + totalLitersStr + '</td>' +
             '<td style="text-align:right;color:hsl(var(--muted-foreground));font-size:.8rem">' + lastFill + '</td>' +
             '<td>' + badge + '</td>' +
             '</tr>';
 
-          if (isFlagged) {
-            html += '<tr class="freq-reason-row hidden" data-reason-for="' + esc(r.vehicleId) + '">' +
-              '<td colspan="8"><div class="freq-reason-pill"><strong>Flag Reason:</strong><span>' + esc(reason) + '</span></div></td>' +
-              '</tr>';
-          }
-          return html;
+          var detailRow = '<tr class="freq-detail-row' + (isExpanded ? ' is-open' : '') + '" data-detail-for="' + esc(r.vehicleId) + '">' +
+            '<td colspan="8"><div class="freq-detail-collapse"><div class="freq-detail-inner"><div class="freq-detail-box">' +
+            '<div class="freq-detail-grid">' +
+              '<div class="freq-detail-metric"><div class="freq-detail-label">Average Interval</div><div class="freq-detail-val">' + avgStr + '</div></div>' +
+              '<div class="freq-detail-metric"><div class="freq-detail-label">Minimum Interval</div><div class="freq-detail-val" style="' + minColor + '">' + minFull + '</div></div>' +
+              '<div class="freq-detail-metric"><div class="freq-detail-label">Fills Per Week</div><div class="freq-detail-val">' + fillsPerWeekStr + '</div></div>' +
+              '<div class="freq-detail-metric"><div class="freq-detail-label">Total Liters</div><div class="freq-detail-val">' + totalLitersStr + '</div></div>' +
+              '<div class="freq-detail-metric"><div class="freq-detail-label">Last Fill Date</div><div class="freq-detail-val">' + lastFill + '</div></div>' +
+            '</div>' +
+            '<div class="freq-reason-banner' + reasonClass + '"><strong>' + reasonHeading + '</strong><span>' + esc(explanation) + '</span></div>' +
+            '</div></div></div></td>' +
+            '</tr>';
+
+          return mainRow + detailRow;
         }).join('');
       }
 
