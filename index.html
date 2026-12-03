@@ -1511,10 +1511,11 @@
               <table id="freqTable">
                 <thead>
                   <tr>
-                    <th style="width:34%">Vehicle</th>
-                    <th style="width:10%;text-align:center">Fill-Ups</th>
-                    <th style="width:14%;text-align:right">Avg Interval</th>
-                    <th style="width:14%;text-align:right">Min Interval</th>
+                    <th style="width:11%;white-space:nowrap">Dept. Code</th>
+                    <th style="width:26%">Vehicle</th>
+                    <th style="width:9%;text-align:center">Fill-Ups</th>
+                    <th style="width:13%;text-align:right">Avg Interval</th>
+                    <th style="width:13%;text-align:right">Min Interval</th>
                     <th style="width:14%;text-align:right">Total Liters</th>
                     <th style="width:13%;text-align:right">Last Fill</th>
                     <th style="width:1%">Status</th>
@@ -2514,15 +2515,15 @@
             txns.forEach(function (t) { var d = new Date(t.invoiceDate); var key = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); if (!monthlyMap[key]) monthlyMap[key] = { liters: 0, amount: 0 }; monthlyMap[key].liters += Number(t.liters); monthlyMap[key].amount += Number(t.totalAmount); });
             var monthlyTrend = Object.keys(monthlyMap).sort().map(function (k) { return { month: k, liters: monthlyMap[k].liters, amount: monthlyMap[k].amount }; });
 
-            var deptNameById = {}; db.departments.forEach(function (d) { deptNameById[d.deptId] = d.deptName; });
+            var deptNameById = {}, deptCodeById = {}; db.departments.forEach(function (d) { deptNameById[d.deptId] = d.deptName; deptCodeById[d.deptId] = String(d.deptCode || '').trim(); });
             var byDeptMap = {};
-            txns.forEach(function (t) { var name = deptNameById[t.departmentId] || 'Unknown'; if (!byDeptMap[name]) byDeptMap[name] = { liters: 0, amount: 0 }; byDeptMap[name].liters += Number(t.liters); byDeptMap[name].amount += Number(t.totalAmount); });
-            var byDepartment = Object.keys(byDeptMap).map(function (name) { return { department: name, liters: byDeptMap[name].liters, amount: byDeptMap[name].amount }; }).sort(function (a, b) { return b.amount - a.amount; });
+            txns.forEach(function (t) { var name = deptNameById[t.departmentId] || 'Unknown'; var code = deptCodeById[t.departmentId] || ''; if (!byDeptMap[name]) byDeptMap[name] = { deptCode: code, liters: 0, amount: 0 }; else if (!byDeptMap[name].deptCode && code) byDeptMap[name].deptCode = code; byDeptMap[name].liters += Number(t.liters); byDeptMap[name].amount += Number(t.totalAmount); });
+            var byDepartment = Object.keys(byDeptMap).map(function (name) { return { department: name, deptCode: byDeptMap[name].deptCode, liters: byDeptMap[name].liters, amount: byDeptMap[name].amount }; }).sort(function (a, b) { return b.amount - a.amount; });
 
             var byFuelMap = {};
             txns.forEach(function (t) { if (!byFuelMap[t.fuelType]) byFuelMap[t.fuelType] = { liters: 0, amount: 0 }; byFuelMap[t.fuelType].liters += Number(t.liters); byFuelMap[t.fuelType].amount += Number(t.totalAmount); });
             var byFuelType = Object.keys(byFuelMap).map(function (name) { return { fuelType: name, liters: byFuelMap[name].liters, amount: byFuelMap[name].amount }; });
-            var refuelingFrequency = computeRefuelingFrequencyLocal_(txns, db.vehicles || []);
+            var refuelingFrequency = computeRefuelingFrequencyLocal_(txns, db.vehicles || [], db.departments || []);
             return resolved({ totalLiters: totalLiters, totalAmount: totalAmount, totalTxns: txns.length, thisMonthAmount: thisMonthAmount, thisMonthLiters: thisMonthLiters, monthlyTrend: monthlyTrend.slice(-12), byDepartment: byDepartment, byFuelType: byFuelType, refuelingFrequency: refuelingFrequency });
           },
           apiGetInitialData: function (token) {
@@ -2545,10 +2546,10 @@
             txns.forEach(function (t) { var d = new Date(t.invoiceDate); var key = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); if (!monthlyMap[key]) monthlyMap[key] = { liters: 0, amount: 0 }; monthlyMap[key].liters += Number(t.liters); monthlyMap[key].amount += Number(t.totalAmount); });
             var monthlyTrend = Object.keys(monthlyMap).sort().map(function (k) { return { month: k, liters: monthlyMap[k].liters, amount: monthlyMap[k].amount }; });
 
-            var deptNameById = {}; db.departments.forEach(function (d) { deptNameById[d.deptId] = d.deptName; });
+            var deptNameById = {}, deptCodeById = {}; db.departments.forEach(function (d) { deptNameById[d.deptId] = d.deptName; deptCodeById[d.deptId] = String(d.deptCode || '').trim(); });
             var byDeptMap = {};
-            txns.forEach(function (t) { var name = deptNameById[t.departmentId] || 'Unknown'; if (!byDeptMap[name]) byDeptMap[name] = { liters: 0, amount: 0 }; byDeptMap[name].liters += Number(t.liters); byDeptMap[name].amount += Number(t.totalAmount); });
-            var byDepartment = Object.keys(byDeptMap).map(function (name) { return { department: name, liters: byDeptMap[name].liters, amount: byDeptMap[name].amount }; }).sort(function (a, b) { return b.amount - a.amount; });
+            txns.forEach(function (t) { var name = deptNameById[t.departmentId] || 'Unknown'; var code = deptCodeById[t.departmentId] || ''; if (!byDeptMap[name]) byDeptMap[name] = { deptCode: code, liters: 0, amount: 0 }; else if (!byDeptMap[name].deptCode && code) byDeptMap[name].deptCode = code; byDeptMap[name].liters += Number(t.liters); byDeptMap[name].amount += Number(t.totalAmount); });
+            var byDepartment = Object.keys(byDeptMap).map(function (name) { return { department: name, deptCode: byDeptMap[name].deptCode, liters: byDeptMap[name].liters, amount: byDeptMap[name].amount }; }).sort(function (a, b) { return b.amount - a.amount; });
 
             var byFuelMap = {};
             txns.forEach(function (t) { if (!byFuelMap[t.fuelType]) byFuelMap[t.fuelType] = { liters: 0, amount: 0 }; byFuelMap[t.fuelType].liters += Number(t.liters); byFuelMap[t.fuelType].amount += Number(t.totalAmount); });
@@ -2560,7 +2561,7 @@
 
             var officers = (db.officers || []).filter(function (o) { return o.status === 'Active'; });
             var suppliers = (db.suppliers || []).filter(function (s) { return s.status === 'Active'; });
-            var refuelingFrequency = computeRefuelingFrequencyLocal_(txns, db.vehicles || []);
+            var refuelingFrequency = computeRefuelingFrequencyLocal_(txns, db.vehicles || [], db.departments || []);
             return resolved({
               departments: departments,
               vehicles: vehicles,
@@ -2765,6 +2766,167 @@
         }
         list.push(rec);
         return true; // true = newly added
+      }
+
+      /* ---------------- Instant Optimistic Mutations & Local Sync ---------------- */
+      var PendingOps = (function () {
+        var _seq = 0;
+        var _pending = {};
+        var _resolved = {};
+        var _inFlight = 0;
+        function _beforeUnload(e) { e.preventDefault(); e.returnValue = ''; }
+        function _inc() {
+          _inFlight++;
+          if (_inFlight === 1) window.addEventListener('beforeunload', _beforeUnload);
+        }
+        function _dec() {
+          if (_inFlight > 0) _inFlight--;
+          if (_inFlight === 0) window.removeEventListener('beforeunload', _beforeUnload);
+        }
+        return {
+          nextTempId: function (prefix) { return '__tmp_' + prefix + '_' + (++_seq) + '_' + Date.now().toString(36); },
+          resolveId: function (id) {
+            if (_resolved[id]) return Promise.resolve(_resolved[id]);
+            if (_pending[id]) return _pending[id];
+            return Promise.resolve(id);
+          },
+          findById: function (list, idKey, id) {
+            var target = _resolved[id] || id;
+            return (list || []).find(function (x) { return x[idKey] === target || x[idKey] === id; });
+          },
+          removeById: function (list, idKey, id) {
+            var target = _resolved[id] || id;
+            for (var i = 0; i < (list || []).length; i++) {
+              if (list[i][idKey] === target || list[i][idKey] === id) {
+                var removed = list.splice(i, 1)[0];
+                return { item: removed, index: i };
+              }
+            }
+            return null;
+          },
+          restoreItem: function (list, snap) {
+            if (snap && snap.item) list.splice(Math.min(snap.index, list.length), 0, snap.item);
+          },
+          trackCreate: function (tmpId, list, idKey, promiseFactory, onSuccess, onError) {
+            _inc();
+            var p = Promise.resolve().then(promiseFactory).then(function (realId) {
+              delete _pending[tmpId];
+              if (realId) {
+                _resolved[tmpId] = realId;
+                for (var i = 0; i < (list || []).length; i++) {
+                  if (list[i][idKey] === tmpId) { list[i][idKey] = realId; break; }
+                }
+              }
+              _dec();
+              if (onSuccess) onSuccess(realId);
+              syncSessionCache_();
+              return realId;
+            }, function (err) {
+              delete _pending[tmpId];
+              _dec();
+              if (onError) onError(err);
+              throw err;
+            });
+            _pending[tmpId] = p;
+            return p;
+          },
+          trackWrite: function (promiseFactory) {
+            _inc();
+            return Promise.resolve().then(promiseFactory).then(function (res) {
+              _dec();
+              return res;
+            }, function (err) {
+              _dec();
+              throw err;
+            });
+          }
+        };
+      })();
+
+      function syncSessionCache_() {
+        try {
+          if (!state.token) return;
+          sessionStorage.setItem('gso_cache', JSON.stringify({
+            departments: state.departments || [],
+            vehicles: state.vehicles || [],
+            staticOptions: { fuelTypes: state.fuelTypes || [], oilTypes: state.oilTypes || [] },
+            transactions: state.transactions || [],
+            dashboardStats: state.dashboardStats || window._lastStats || null,
+            users: (state.user && state.user.role === 'Admin') ? (window._usersCache || state.users || []) : [],
+            officers: state.officers || [],
+            suppliers: state.suppliers || []
+          }));
+        } catch (e) { }
+      }
+
+      function recomputeDashboardStatsLocal_() {
+        var txns = (state.transactions || []).filter(function (t) { return t.status !== 'Deleted'; });
+        var totalLiters = txns.reduce(function (s, t) { return s + Number(t.liters || 0); }, 0);
+        var totalAmount = txns.reduce(function (s, t) { return s + Number(t.totalAmount || 0); }, 0);
+        var now = new Date();
+        var thisMonth = txns.filter(function (t) { var d = new Date(t.invoiceDate); return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear(); });
+        var thisMonthAmount = thisMonth.reduce(function (s, t) { return s + Number(t.totalAmount || 0); }, 0);
+        var thisMonthLiters = thisMonth.reduce(function (s, t) { return s + Number(t.liters || 0); }, 0);
+
+        var monthlyMap = {};
+        txns.forEach(function (t) {
+          var d = new Date(t.invoiceDate);
+          if (isNaN(d.getTime())) return;
+          var key = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+          if (!monthlyMap[key]) monthlyMap[key] = { liters: 0, amount: 0 };
+          monthlyMap[key].liters += Number(t.liters || 0);
+          monthlyMap[key].amount += Number(t.totalAmount || 0);
+        });
+        var monthlyTrend = Object.keys(monthlyMap).sort().map(function (k) {
+          return { month: k, liters: Math.round(monthlyMap[k].liters * 100) / 100, amount: Math.round(monthlyMap[k].amount * 100) / 100 };
+        });
+
+        var deptNameById = {}, deptCodeById = {};
+        (state.departments || []).forEach(function (d) {
+          deptNameById[d.deptId] = d.deptName;
+          deptCodeById[d.deptId] = String(d.deptCode || '').trim();
+        });
+        var byDeptMap = {};
+        txns.forEach(function (t) {
+          var name = deptNameById[t.departmentId] || 'Unknown';
+          var code = deptCodeById[t.departmentId] || '';
+          if (!byDeptMap[name]) byDeptMap[name] = { deptCode: code, liters: 0, amount: 0 };
+          else if (!byDeptMap[name].deptCode && code) byDeptMap[name].deptCode = code;
+          byDeptMap[name].liters += Number(t.liters || 0);
+          byDeptMap[name].amount += Number(t.totalAmount || 0);
+        });
+        var byDepartment = Object.keys(byDeptMap).map(function (name) {
+          return { department: name, deptCode: byDeptMap[name].deptCode, liters: Math.round(byDeptMap[name].liters * 100) / 100, amount: Math.round(byDeptMap[name].amount * 100) / 100 };
+        }).sort(function (a, b) { return b.amount - a.amount; });
+
+        var byFuelMap = {};
+        txns.forEach(function (t) {
+          if (!byFuelMap[t.fuelType]) byFuelMap[t.fuelType] = { liters: 0, amount: 0 };
+          byFuelMap[t.fuelType].liters += Number(t.liters || 0);
+          byFuelMap[t.fuelType].amount += Number(t.totalAmount || 0);
+        });
+        var byFuelType = Object.keys(byFuelMap).map(function (name) {
+          return { fuelType: name, liters: Math.round(byFuelMap[name].liters * 100) / 100, amount: Math.round(byFuelMap[name].amount * 100) / 100 };
+        });
+
+        var stats = {
+          totalLiters: Math.round(totalLiters * 100) / 100,
+          totalAmount: Math.round(totalAmount * 100) / 100,
+          totalTxns: txns.length,
+          thisMonthAmount: Math.round(thisMonthAmount * 100) / 100,
+          thisMonthLiters: Math.round(thisMonthLiters * 100) / 100,
+          monthlyTrend: monthlyTrend.slice(-12),
+          byDepartment: byDepartment,
+          byFuelType: byFuelType,
+          refuelingFrequency: computeRefuelingFrequencyLocal_(txns, state.vehicles || [], state.departments || [])
+        };
+        state.dashboardStats = stats;
+        window._lastStats = stats;
+
+        var dashEl = document.getElementById('view-dashboard');
+        if (dashEl && !dashEl.classList.contains('hidden')) Dash.load(false);
+        var repEl = document.getElementById('view-reports');
+        if (repEl && !repEl.classList.contains('hidden')) Dash.loadReports(false);
       }
 
       /* ---------------- Generic Excel/CSV import (shared by Fuel Transactions, Vehicles, Departments) ---------------- */
@@ -3190,7 +3352,14 @@
       function renderDeptChart(data) {
         var ctx = document.getElementById('chartDept').getContext('2d');
         if (state.charts.dept) state.charts.dept.destroy();
-        state.charts.dept = new Chart(ctx, { type: 'bar', data: { labels: data.map(function (d) { return d.department; }), datasets: [{ label: 'Total Cost (PHP)', data: data.map(function (d) { return d.amount; }), backgroundColor: '#2563eb', borderRadius: 4 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } } });
+        var codeByName = {};
+        (state.departments || []).forEach(function (dept) {
+          if (dept.deptName) codeByName[dept.deptName] = String(dept.deptCode || '').trim();
+        });
+        var labels = data.map(function (d) {
+          return String(d.deptCode || '').trim() || codeByName[d.department] || d.department;
+        });
+        state.charts.dept = new Chart(ctx, { type: 'bar', data: { labels: labels, datasets: [{ label: 'Total Cost (PHP)', data: data.map(function (d) { return d.amount; }), backgroundColor: '#2563eb', borderRadius: 4 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } } });
       }
 
       /**
@@ -3240,6 +3409,9 @@
         }
         if (empty) empty.classList.add('hidden');
 
+        var deptCodeById = {};
+        (state.departments || []).forEach(function (d) { deptCodeById[d.deptId] = String(d.deptCode || '').trim(); });
+
         tbody.innerHTML = rows.map(function (r) {
           var badge, statusTitle;
           if (r.minIntervalDays === null) {
@@ -3259,8 +3431,10 @@
             : '—';
 
           var lastFill = r.lastFillDate ? new Date(r.lastFillDate).toLocaleDateString('en-PH', { year: 'numeric', month: 'short', day: 'numeric' }) : '—';
+          var deptCode = String(r.deptCode || '').trim() || deptCodeById[r.departmentId] || '';
 
           return '<tr title="' + esc(statusTitle) + '">' +
+            '<td class="whitespace-nowrap">' + (esc(deptCode) || '—') + '</td>' +
             '<td style="font-weight:500">' + esc(r.vehicleLabel) + '</td>' +
             '<td style="text-align:center">' + r.fillCount + '</td>' +
             '<td style="text-align:right;color:hsl(var(--muted-foreground))">' + avgStr + '</td>' +
@@ -3276,10 +3450,12 @@
        * Client-side mirror of computeRefuelingFrequency_ (code.gs) used by the local-mode
        * simulation so the Dashboard panel works identically without a backend connection.
        */
-      function computeRefuelingFrequencyLocal_(txns, vehicles) {
+      function computeRefuelingFrequencyLocal_(txns, vehicles, departments) {
         var ABNORMAL_DAYS = 3;
         var vehById = {};
         (vehicles || []).forEach(function (v) { vehById[v.vehicleId] = v; });
+        var deptCodeById = {};
+        (departments || state.departments || []).forEach(function (d) { deptCodeById[d.deptId] = String(d.deptCode || '').trim(); });
 
         var byVeh = {}, litersByVeh = {};
         txns.forEach(function (t) {
@@ -3293,6 +3469,8 @@
           var dates = byVeh[vid].sort(function (a, b) { return a - b; });
           var v = vehById[vid] || {};
           var label = ((v.brand || '') + ' (' + (v.plateNo || vid) + ')').trim();
+          var deptId = v.departmentId || '';
+          var deptCode = deptCodeById[deptId] || '';
           var avgInterval = null, minInterval = null;
           if (dates.length > 1) {
             var gaps = [];
@@ -3305,7 +3483,7 @@
             minInterval = Math.round(Math.min.apply(null, gaps) * 10) / 10;
           }
           result.push({
-            vehicleId: vid, vehicleLabel: label, fillCount: dates.length,
+            vehicleId: vid, vehicleLabel: label, departmentId: deptId, deptCode: deptCode, fillCount: dates.length,
             lastFillDate: dates[dates.length - 1].toISOString(),
             avgIntervalDays: avgInterval, minIntervalDays: minInterval,
             totalLiters: Math.round((litersByVeh[vid] || 0) * 100) / 100,
@@ -3513,9 +3691,18 @@
           });
         },
         submit: function (payload) {
-          var btn = document.getElementById('txnSubmitBtn');
           var errBox = document.getElementById('txnFormError');
           if (errBox) errBox.classList.add('hidden');
+
+          var litersNum = Number(payload.liters), priceNum = Number(payload.unitPrice), discNum = Number(payload.discount || 0);
+          if (!(litersNum > 0) || !(priceNum > 0)) {
+            showFormError('txnFormError', 'Liters Purchased and Unit Price must be positive numbers.');
+            return;
+          }
+          if ((litersNum * priceNum) - discNum < 0) {
+            showFormError('txnFormError', 'Discount cannot exceed the pre-discount total.');
+            return;
+          }
 
           // Enforce unique Cash Invoice Number client-side with immediate warning prompt
           var inputInv = (payload.invoiceNumber || '').trim().toLowerCase();
@@ -3535,16 +3722,79 @@
             return;
           }
 
-          btn.disabled = true; btn.textContent = 'Saving...';
-          callServer('apiSaveTransaction', state.token, payload).then(function (res) {
-            closeModal(); toast('Fuel transaction saved.', 'success');
-            Txn.applySaved(payload, res); // update the table instantly instead of re-downloading every transaction
-            Dash.load(true);
-          }).catch(function (err) {
-            btn.disabled = false; btn.textContent = 'Save Entry';
-            var msg = (err && err.message) || String(err);
-            if (errBox) { errBox.textContent = msg.replace('FORBIDDEN: ', ''); errBox.classList.remove('hidden'); } else handleServerError(err);
-          });
+          if (payload.txnId) {
+            var existing = PendingOps.findById(state.transactions, 'txnId', payload.txnId);
+            var prevCopy = existing ? Object.assign({}, existing) : null;
+            closeModal();
+            toast('Fuel transaction saved.', 'success');
+            Txn.applySaved(payload, null);
+            recomputeDashboardStatsLocal_();
+            syncSessionCache_();
+
+            PendingOps.trackWrite(function () {
+              return Promise.all([
+                PendingOps.resolveId(prevCopy ? prevCopy.txnId : payload.txnId),
+                PendingOps.resolveId(payload.vehicleId),
+                PendingOps.resolveId(payload.departmentId)
+              ]).then(function (ids) {
+                var reqPayload = Object.assign({}, payload, { txnId: ids[0], vehicleId: ids[1], departmentId: ids[2] });
+                return callServer('apiSaveTransaction', state.token, reqPayload).then(function (res) {
+                  var cur = PendingOps.findById(state.transactions, 'txnId', ids[0]);
+                  if (cur) {
+                    cur.vehicleId = ids[1];
+                    cur.departmentId = ids[2];
+                    if (res && res.totalAmount != null) cur.totalAmount = res.totalAmount;
+                  }
+                  syncSessionCache_();
+                  return res;
+                });
+              });
+            }).catch(function (err) {
+              if (prevCopy) {
+                upsertLocal(state.transactions, 'txnId', prevCopy);
+                state.transactions.sort(function (a, b) { return new Date(b.invoiceDate) - new Date(a.invoiceDate); });
+                Txn.applyFilters();
+                recomputeDashboardStatsLocal_();
+                syncSessionCache_();
+              }
+              handleServerError(err);
+            });
+            return;
+          }
+
+          var tmpId = PendingOps.nextTempId('FUEL');
+          closeModal();
+          toast('Fuel transaction saved.', 'success');
+          Txn.applySaved(payload, { txnId: tmpId });
+          recomputeDashboardStatsLocal_();
+          syncSessionCache_();
+
+          PendingOps.trackCreate(tmpId, state.transactions, 'txnId', function () {
+            return Promise.all([
+              PendingOps.resolveId(payload.vehicleId),
+              PendingOps.resolveId(payload.departmentId)
+            ]).then(function (ids) {
+              var reqPayload = Object.assign({}, payload, { vehicleId: ids[0], departmentId: ids[1] });
+              return callServer('apiSaveTransaction', state.token, reqPayload).then(function (res) {
+                var cur = PendingOps.findById(state.transactions, 'txnId', tmpId);
+                if (cur) {
+                  cur.vehicleId = ids[0];
+                  cur.departmentId = ids[1];
+                  if (res && res.totalAmount != null) cur.totalAmount = res.totalAmount;
+                }
+                return res && res.txnId;
+              });
+            });
+          }, function () {
+            var viewEl = document.getElementById('view-transactions');
+            if (viewEl && !viewEl.classList.contains('hidden')) Txn.renderPage();
+          }, function (err) {
+            PendingOps.removeById(state.transactions, 'txnId', tmpId);
+            Txn.applyFilters();
+            recomputeDashboardStatsLocal_();
+            syncSessionCache_();
+            handleServerError(err);
+          }).catch(function () { });
         },
         // Merges a just-saved entry into the in-memory list, keeping it sorted newest-invoice-first
         // (same order the server returns), then redraws.
@@ -3573,11 +3823,30 @@
             for (var j = 0; j < list.length; j++) { if (new Date(list[j].invoiceDate).getTime() < t) { at = j; break; } }
             list.splice(at, 0, rec);
           }
-          Txn.render(list);
+          Txn.applyFilters();
         },
         remove: function (txnId) {
           if (!confirm('Delete this fuel transaction? This cannot be undone from the app.')) return;
-          callServer('apiDeleteTransaction', state.token, txnId).then(function () { toast('Transaction deleted.', 'success'); Txn.load(true); Dash.load(true); }).catch(handleServerError);
+          var snap = PendingOps.removeById(state.transactions, 'txnId', txnId);
+          if (state._txnView) PendingOps.removeById(state._txnView, 'txnId', txnId);
+          Txn.renderPage();
+          recomputeDashboardStatsLocal_();
+          syncSessionCache_();
+          toast('Transaction deleted.', 'success');
+
+          PendingOps.trackWrite(function () {
+            return PendingOps.resolveId(txnId).then(function (realId) {
+              return callServer('apiDeleteTransaction', state.token, realId);
+            });
+          }).catch(function (err) {
+            if (snap) {
+              PendingOps.restoreItem(state.transactions, snap);
+              Txn.applyFilters();
+              recomputeDashboardStatsLocal_();
+              syncSessionCache_();
+            }
+            handleServerError(err);
+          });
         },
 
         /* ---- Excel import ---- */
@@ -3705,8 +3974,8 @@
         }
       };
       window.TxnUI = {
-        edit: function (id) { Txn.openForm(state.transactions.find(function (x) { return x.txnId === id; })); },
-        view: function (id) { Txn.openView(state.transactions.find(function (x) { return x.txnId === id; })); },
+        edit: function (id) { Txn.openForm(PendingOps.findById(state.transactions, 'txnId', id)); },
+        view: function (id) { Txn.openView(PendingOps.findById(state.transactions, 'txnId', id)); },
         remove: function (id) { Txn.remove(id); },
         add: function () { Txn.openForm(); },
         openImport: function () { Txn.openImport(); },
@@ -3744,28 +4013,42 @@
             e.preventDefault();
             var name = document.getElementById('qa_dept_name').value.trim();
             if (!name) return;
-            var btn = document.getElementById('qaDeptBtn');
-            btn.disabled = true; btn.textContent = 'Saving...';
-            callServer('apiSaveDepartment', state.token, { deptName: name }).then(function (res) {
-              closeSubModal();
-              toast('Department added.', 'success');
-              var newDept = { deptId: res.deptId, deptName: name, status: 'Active' };
-              state.departments.push(newDept);
-              var sel = document.getElementById('f_dept');
-              if (sel) {
-                var opt = document.createElement('option');
-                opt.value = res.deptId;
-                opt.textContent = name;
-                opt.selected = true;
-                sel.appendChild(opt);
-                sel.value = res.deptId;
-              }
+            var tmpId = PendingOps.nextTempId('DEPT');
+            closeSubModal();
+            toast('Department added.', 'success');
+            var newDept = { deptId: tmpId, deptName: name, deptCode: '', status: 'Active' };
+            state.departments.push(newDept);
+            var sel = document.getElementById('f_dept');
+            var addedOpt = null;
+            if (sel) {
+              addedOpt = document.createElement('option');
+              addedOpt.value = tmpId;
+              addedOpt.textContent = name;
+              addedOpt.selected = true;
+              sel.appendChild(addedOpt);
+              sel.value = tmpId;
+            }
+            populateStaticFilters();
+            syncSessionCache_();
+
+            PendingOps.trackCreate(tmpId, state.departments, 'deptId', function () {
+              return callServer('apiSaveDepartment', state.token, { deptName: name }).then(function (res) {
+                var realId = res && res.deptId;
+                if (realId && addedOpt) {
+                  addedOpt.value = realId;
+                  if (sel && sel.value === tmpId) sel.value = realId;
+                }
+                return realId;
+              });
+            }, function () {
               populateStaticFilters();
-            }).catch(function (err) {
-              btn.disabled = false; btn.textContent = 'Save Department';
-              var eb = document.getElementById('qaDeptError');
-              if (eb) { eb.textContent = (err && err.message) || String(err); eb.classList.remove('hidden'); }
-            });
+            }, function (err) {
+              PendingOps.removeById(state.departments, 'deptId', tmpId);
+              if (addedOpt && addedOpt.parentNode) addedOpt.parentNode.removeChild(addedOpt);
+              populateStaticFilters();
+              syncSessionCache_();
+              handleServerError(err);
+            }).catch(function () { });
           });
         },
 
@@ -3803,29 +4086,53 @@
             var plate = document.getElementById('qa_veh_plate').value.trim().toUpperCase();
             var departmentId = document.getElementById('qa_veh_dept').value;
             if (!brand || !type || !plate) return;
-            var btn = document.getElementById('qaVehBtn');
-            btn.disabled = true; btn.textContent = 'Saving...';
-            callServer('apiSaveVehicle', state.token, { brand: brand, type: type, plateNo: plate, departmentId: departmentId }).then(function (res) {
-              closeSubModal();
-              toast('Vehicle added.', 'success');
-              var newVeh = { vehicleId: res.vehicleId, brand: brand, type: type, plateNo: plate, departmentId: departmentId, status: 'Active' };
-              state.vehicles.push(newVeh);
-              var sel = document.getElementById('f_vehicle');
-              if (sel) {
-                var opt = document.createElement('option');
-                opt.value = res.vehicleId;
-                opt.textContent = plate;
-                opt.selected = true;
-                sel.appendChild(opt);
-                sel.value = res.vehicleId;
-                sel.dispatchEvent(new Event('change')); // auto-fill Brand / Type / Department
-              }
-              populateStaticFilters();
-            }).catch(function (err) {
-              btn.disabled = false; btn.textContent = 'Save Vehicle';
-              var eb = document.getElementById('qaVehError');
-              if (eb) { eb.textContent = (err && err.message) || String(err); eb.classList.remove('hidden'); }
+            var dup = (state.vehicles || []).some(function (x) {
+              return String(x.plateNo || '').trim().toUpperCase() === plate;
             });
+            if (dup) {
+              showFormError('qaVehError', 'A vehicle with this plate number already exists.');
+              return;
+            }
+            var tmpId = PendingOps.nextTempId('VEH');
+            closeSubModal();
+            toast('Vehicle added.', 'success');
+            var newVeh = { vehicleId: tmpId, brand: brand, type: type, plateNo: plate, departmentId: departmentId, status: 'Active' };
+            state.vehicles.push(newVeh);
+            var sel = document.getElementById('f_vehicle');
+            var addedOpt = null;
+            if (sel) {
+              addedOpt = document.createElement('option');
+              addedOpt.value = tmpId;
+              addedOpt.textContent = plate;
+              addedOpt.selected = true;
+              sel.appendChild(addedOpt);
+              sel.value = tmpId;
+              sel.dispatchEvent(new Event('change')); // auto-fill Brand / Type / Department
+            }
+            populateStaticFilters();
+            syncSessionCache_();
+
+            PendingOps.trackCreate(tmpId, state.vehicles, 'vehicleId', function () {
+              return PendingOps.resolveId(departmentId).then(function (realDeptId) {
+                return callServer('apiSaveVehicle', state.token, { brand: brand, type: type, plateNo: plate, departmentId: realDeptId }).then(function (res) {
+                  var realId = res && res.vehicleId;
+                  newVeh.departmentId = realDeptId;
+                  if (realId && addedOpt) {
+                    addedOpt.value = realId;
+                    if (sel && sel.value === tmpId) sel.value = realId;
+                  }
+                  return realId;
+                });
+              });
+            }, function () {
+              populateStaticFilters();
+            }, function (err) {
+              PendingOps.removeById(state.vehicles, 'vehicleId', tmpId);
+              if (addedOpt && addedOpt.parentNode) addedOpt.parentNode.removeChild(addedOpt);
+              populateStaticFilters();
+              syncSessionCache_();
+              handleServerError(err);
+            }).catch(function () { });
           });
         },
 
@@ -3945,23 +4252,71 @@
             '<div class="flex justify-end gap-2 pt-2"><button type="button" class="btn btn-outline" onclick="closeModal()">Cancel</button><button type="submit" class="btn btn-primary">Save Vehicle</button></div></form></div>');
           document.getElementById('vehForm').addEventListener('submit', function (e) {
             e.preventDefault();
-            var btn = e.target.querySelector('button[type="submit"]');
-            if (!beginSave(btn)) return;
             document.getElementById('vehFormError').classList.add('hidden');
             var f = { brand: document.getElementById('v_brand').value.trim(), type: document.getElementById('v_type').value.trim(), plateNo: document.getElementById('v_plate').value.trim().toUpperCase(), departmentId: document.getElementById('v_dept').value };
-            callServer('apiSaveVehicle', state.token, { vehicleId: v ? v.vehicleId : undefined, brand: f.brand, type: f.type, plateNo: f.plateNo, departmentId: f.departmentId })
-              .then(function (res) {
-                closeModal(); toast('Vehicle saved.', 'success');
-                var isNew = upsertLocal(state.vehicles, 'vehicleId', { vehicleId: (res && res.vehicleId) || (v && v.vehicleId), brand: f.brand, type: f.type, plateNo: f.plateNo, departmentId: f.departmentId });
-                if (isNew) pageState.veh = 1e9; // jump to the last page, where the new vehicle was appended
-                Veh.renderPage();
-              })
-              .catch(function (err) { endSave(btn); showFormError('vehFormError', err); });
+            if (!f.brand || !f.type || !f.plateNo) { showFormError('vehFormError', 'Vehicle brand, type, and plate number are required.'); return; }
+            var dup = (state.vehicles || []).some(function (x) {
+              return String(x.plateNo || '').trim().toUpperCase() === f.plateNo && String(x.vehicleId || '') !== String(v ? v.vehicleId : '');
+            });
+            if (dup) { showFormError('vehFormError', 'A vehicle with this plate number already exists.'); return; }
+
+            if (v && v.vehicleId) {
+              var existing = PendingOps.findById(state.vehicles, 'vehicleId', v.vehicleId);
+              var prevCopy = existing ? Object.assign({}, existing) : null;
+              closeModal(); toast('Vehicle saved.', 'success');
+              upsertLocal(state.vehicles, 'vehicleId', { vehicleId: existing ? existing.vehicleId : v.vehicleId, brand: f.brand, type: f.type, plateNo: f.plateNo, departmentId: f.departmentId });
+              Veh.renderPage(); populateStaticFilters(); recomputeDashboardStatsLocal_(); syncSessionCache_();
+
+              PendingOps.trackWrite(function () {
+                return PendingOps.resolveId(existing ? existing.vehicleId : v.vehicleId).then(function (realId) {
+                  return callServer('apiSaveVehicle', state.token, { vehicleId: realId, brand: f.brand, type: f.type, plateNo: f.plateNo, departmentId: f.departmentId });
+                });
+              }).catch(function (err) {
+                if (prevCopy) {
+                  upsertLocal(state.vehicles, 'vehicleId', prevCopy);
+                  Veh.renderPage(); populateStaticFilters(); recomputeDashboardStatsLocal_(); syncSessionCache_();
+                }
+                handleServerError(err);
+              });
+              return;
+            }
+
+            var tmpId = PendingOps.nextTempId('VEH');
+            closeModal(); toast('Vehicle saved.', 'success');
+            var isNew = upsertLocal(state.vehicles, 'vehicleId', { vehicleId: tmpId, brand: f.brand, type: f.type, plateNo: f.plateNo, departmentId: f.departmentId });
+            if (isNew) pageState.veh = 1e9;
+            Veh.renderPage(); populateStaticFilters(); recomputeDashboardStatsLocal_(); syncSessionCache_();
+
+            PendingOps.trackCreate(tmpId, state.vehicles, 'vehicleId', function () {
+              return callServer('apiSaveVehicle', state.token, { brand: f.brand, type: f.type, plateNo: f.plateNo, departmentId: f.departmentId })
+                .then(function (res) { return res && res.vehicleId; });
+            }, function () {
+              var viewEl = document.getElementById('view-vehicles');
+              if (viewEl && !viewEl.classList.contains('hidden')) Veh.renderPage();
+            }, function (err) {
+              PendingOps.removeById(state.vehicles, 'vehicleId', tmpId);
+              Veh.renderPage(); populateStaticFilters(); recomputeDashboardStatsLocal_(); syncSessionCache_();
+              handleServerError(err);
+            }).catch(function () { });
           });
         },
         remove: function (id) {
           if (!confirm('Deactivate this vehicle? It will no longer appear in dropdowns.')) return;
-          callServer('apiDeleteVehicle', state.token, id).then(function () { toast('Vehicle removed.', 'success'); Veh.load(true); }).catch(handleServerError);
+          var snap = PendingOps.removeById(state.vehicles, 'vehicleId', id);
+          Veh.renderPage(); populateStaticFilters(); recomputeDashboardStatsLocal_(); syncSessionCache_();
+          toast('Vehicle removed.', 'success');
+
+          PendingOps.trackWrite(function () {
+            return PendingOps.resolveId(id).then(function (realId) {
+              return callServer('apiDeleteVehicle', state.token, realId);
+            });
+          }).catch(function (err) {
+            if (snap) {
+              PendingOps.restoreItem(state.vehicles, snap);
+              Veh.renderPage(); populateStaticFilters(); recomputeDashboardStatsLocal_(); syncSessionCache_();
+            }
+            handleServerError(err);
+          });
         },
         openImport: function () {
           ImportHelper.open({
@@ -4002,7 +4357,7 @@
           });
         }
       };
-      window.VehUI = { edit: function (id) { Veh.openForm(state.vehicles.find(function (x) { return x.vehicleId === id; })); }, remove: function (id) { Veh.remove(id); }, add: function () { Veh.openForm(); }, openImport: function () { Veh.openImport(); }, gotoPage: function (n) { pageState.veh = n; Veh.renderPage(); } };
+      window.VehUI = { edit: function (id) { Veh.openForm(PendingOps.findById(state.vehicles, 'vehicleId', id)); }, remove: function (id) { Veh.remove(id); }, add: function () { Veh.openForm(); }, openImport: function () { Veh.openImport(); }, gotoPage: function (n) { pageState.veh = n; Veh.renderPage(); } };
       Object.assign(window.VehUI, listControls('veh', function () { Veh.renderPage(); }));
 
       /* ---------------- Departments CRUD ---------------- */
@@ -4043,24 +4398,69 @@
             '<div class="flex justify-end gap-2 pt-2"><button type="button" class="btn btn-outline" onclick="closeModal()">Cancel</button><button type="submit" class="btn btn-primary">Save</button></div></form></div>');
           document.getElementById('deptForm').addEventListener('submit', function (e) {
             e.preventDefault();
-            var btn = e.target.querySelector('button[type="submit"]');
-            if (!beginSave(btn)) return;
             document.getElementById('deptFormError').classList.add('hidden');
             var name = document.getElementById('d_name').value.trim();
             var code = document.getElementById('d_code').value.trim();
-            callServer('apiSaveDepartment', state.token, { deptId: d ? d.deptId : undefined, deptName: name, deptCode: code })
-              .then(function (res) {
-                closeModal(); toast('Department saved.', 'success');
-                var isNew = upsertLocal(state.departments, 'deptId', { deptId: (res && res.deptId) || (d && d.deptId), deptName: name, deptCode: code });
-                if (isNew) pageState.dept = 1e9;
-                Dept.renderPage(); populateStaticFilters();
-              })
-              .catch(function (err) { endSave(btn); showFormError('deptFormError', err); });
+            if (!name) { showFormError('deptFormError', 'Department name is required.'); return; }
+
+            if (d && d.deptId) {
+              var existing = PendingOps.findById(state.departments, 'deptId', d.deptId);
+              var prevCopy = existing ? Object.assign({}, existing) : null;
+              closeModal(); toast('Department saved.', 'success');
+              upsertLocal(state.departments, 'deptId', { deptId: existing ? existing.deptId : d.deptId, deptName: name, deptCode: code });
+              Dept.renderPage(); populateStaticFilters(); recomputeDashboardStatsLocal_(); syncSessionCache_();
+
+              PendingOps.trackWrite(function () {
+                return PendingOps.resolveId(existing ? existing.deptId : d.deptId).then(function (realId) {
+                  return callServer('apiSaveDepartment', state.token, { deptId: realId, deptName: name, deptCode: code });
+                });
+              }).catch(function (err) {
+                if (prevCopy) {
+                  upsertLocal(state.departments, 'deptId', prevCopy);
+                  Dept.renderPage(); populateStaticFilters(); recomputeDashboardStatsLocal_(); syncSessionCache_();
+                }
+                handleServerError(err);
+              });
+              return;
+            }
+
+            var tmpId = PendingOps.nextTempId('DEPT');
+            closeModal(); toast('Department saved.', 'success');
+            var isNew = upsertLocal(state.departments, 'deptId', { deptId: tmpId, deptName: name, deptCode: code });
+            if (isNew) pageState.dept = 1e9;
+            Dept.renderPage(); populateStaticFilters(); recomputeDashboardStatsLocal_(); syncSessionCache_();
+
+            PendingOps.trackCreate(tmpId, state.departments, 'deptId', function () {
+              return callServer('apiSaveDepartment', state.token, { deptName: name, deptCode: code })
+                .then(function (res) { return res && res.deptId; });
+            }, function () {
+              populateStaticFilters();
+              var viewEl = document.getElementById('view-departments');
+              if (viewEl && !viewEl.classList.contains('hidden')) Dept.renderPage();
+            }, function (err) {
+              PendingOps.removeById(state.departments, 'deptId', tmpId);
+              Dept.renderPage(); populateStaticFilters(); recomputeDashboardStatsLocal_(); syncSessionCache_();
+              handleServerError(err);
+            }).catch(function () { });
           });
         },
         remove: function (id) {
           if (!confirm('Deactivate this department?')) return;
-          callServer('apiDeleteDepartment', state.token, id).then(function () { toast('Department removed.', 'success'); Dept.load(true); }).catch(handleServerError);
+          var snap = PendingOps.removeById(state.departments, 'deptId', id);
+          Dept.renderPage(); populateStaticFilters(); recomputeDashboardStatsLocal_(); syncSessionCache_();
+          toast('Department removed.', 'success');
+
+          PendingOps.trackWrite(function () {
+            return PendingOps.resolveId(id).then(function (realId) {
+              return callServer('apiDeleteDepartment', state.token, realId);
+            });
+          }).catch(function (err) {
+            if (snap) {
+              PendingOps.restoreItem(state.departments, snap);
+              Dept.renderPage(); populateStaticFilters(); recomputeDashboardStatsLocal_(); syncSessionCache_();
+            }
+            handleServerError(err);
+          });
         },
         openImport: function () {
           ImportHelper.open({
@@ -4081,7 +4481,7 @@
           });
         }
       };
-      window.DeptUI = { edit: function (id) { Dept.openForm(state.departments.find(function (x) { return x.deptId === id; })); }, remove: function (id) { Dept.remove(id); }, add: function () { Dept.openForm(); }, openImport: function () { Dept.openImport(); }, gotoPage: function (n) { pageState.dept = n; Dept.renderPage(); } };
+      window.DeptUI = { edit: function (id) { Dept.openForm(PendingOps.findById(state.departments, 'deptId', id)); }, remove: function (id) { Dept.remove(id); }, add: function () { Dept.openForm(); }, openImport: function () { Dept.openImport(); }, gotoPage: function (n) { pageState.dept = n; Dept.renderPage(); } };
       Object.assign(window.DeptUI, listControls('dept', function () { Dept.renderPage(); }));
 
       /* ---------------- Officers CRUD ---------------- */
@@ -4196,8 +4596,6 @@
           if (o) updatePreview();
           document.getElementById('officerForm').addEventListener('submit', function (e) {
             e.preventDefault();
-            var btn = e.target.querySelector('button[type="submit"]');
-            if (!beginSave(btn)) return;
             document.getElementById('officerFormError').classList.add('hidden');
             var f = {
               officerId: o ? o.officerId : undefined,
@@ -4209,25 +4607,72 @@
               designation: document.getElementById('of_designation').value.trim(),
               departmentId: document.getElementById('of_dept').value
             };
-            callServer('apiSaveOfficer', state.token, f).then(function (res) {
+            if (!f.lastName || !f.firstName) { showFormError('officerFormError', 'Last name and first name are required.'); return; }
+
+            if (f.officerId) {
+              var existing = PendingOps.findById(state.officers, 'officerId', f.officerId);
+              var prevCopy = existing ? Object.assign({}, existing) : null;
               closeModal(); toast('Officer saved.', 'success');
-              f.officerId = (res && res.officerId) || f.officerId;
-              var isNew = upsertLocal(state.officers, 'officerId', f);
-              if (isNew) pageState.officer = 1e9;
-              Officer.renderPage();
-            }).catch(function (err) { endSave(btn); showFormError('officerFormError', err); });
+              f.officerId = existing ? existing.officerId : f.officerId;
+              upsertLocal(state.officers, 'officerId', f);
+              Officer.renderPage(); syncSessionCache_();
+
+              PendingOps.trackWrite(function () {
+                return PendingOps.resolveId(f.officerId).then(function (realId) {
+                  return callServer('apiSaveOfficer', state.token, Object.assign({}, f, { officerId: realId }));
+                });
+              }).catch(function (err) {
+                if (prevCopy) {
+                  upsertLocal(state.officers, 'officerId', prevCopy);
+                  Officer.renderPage(); syncSessionCache_();
+                }
+                handleServerError(err);
+              });
+              return;
+            }
+
+            var tmpId = PendingOps.nextTempId('OFC');
+            f.officerId = tmpId;
+            closeModal(); toast('Officer saved.', 'success');
+            var isNew = upsertLocal(state.officers, 'officerId', f);
+            if (isNew) pageState.officer = 1e9;
+            Officer.renderPage(); syncSessionCache_();
+
+            PendingOps.trackCreate(tmpId, state.officers, 'officerId', function () {
+              return callServer('apiSaveOfficer', state.token, Object.assign({}, f, { officerId: undefined }))
+                .then(function (res) { return res && res.officerId; });
+            }, function () {
+              var viewEl = document.getElementById('view-officers');
+              if (viewEl && !viewEl.classList.contains('hidden')) Officer.renderPage();
+            }, function (err) {
+              PendingOps.removeById(state.officers, 'officerId', tmpId);
+              Officer.renderPage(); syncSessionCache_();
+              handleServerError(err);
+            }).catch(function () { });
           });
         },
         remove: function (id) {
           if (!confirm('Remove this officer?')) return;
-          callServer('apiDeleteOfficer', state.token, id).then(function () {
-            toast('Officer removed.', 'success'); Officer.load(true);
-          }).catch(handleServerError);
+          var snap = PendingOps.removeById(state.officers, 'officerId', id);
+          Officer.renderPage(); syncSessionCache_();
+          toast('Officer removed.', 'success');
+
+          PendingOps.trackWrite(function () {
+            return PendingOps.resolveId(id).then(function (realId) {
+              return callServer('apiDeleteOfficer', state.token, realId);
+            });
+          }).catch(function (err) {
+            if (snap) {
+              PendingOps.restoreItem(state.officers, snap);
+              Officer.renderPage(); syncSessionCache_();
+            }
+            handleServerError(err);
+          });
         }
       };
       pageState.officer = 1;
       window.OfficerUI = {
-        edit: function (id) { Officer.openForm(state.officers.find(function (x) { return x.officerId === id; })); },
+        edit: function (id) { Officer.openForm(PendingOps.findById(state.officers, 'officerId', id)); },
         remove: function (id) { Officer.remove(id); },
         add: function () { Officer.openForm(); },
         gotoPage: function (n) { pageState.officer = n; Officer.renderPage(true); }
@@ -4283,8 +4728,6 @@
           );
           document.getElementById('supplierForm').addEventListener('submit', function (e) {
             e.preventDefault();
-            var btn = e.target.querySelector('button[type="submit"]');
-            if (!beginSave(btn)) return;
             document.getElementById('supplierFormError').classList.add('hidden');
             var f = {
               supplierId: s ? s.supplierId : undefined,
@@ -4292,25 +4735,72 @@
               ownerName: document.getElementById('sup_owner').value.trim(),
               address: document.getElementById('sup_address').value.trim()
             };
-            callServer('apiSaveSupplier', state.token, f).then(function (res) {
+            if (!f.companyName) { showFormError('supplierFormError', 'Company name is required.'); return; }
+
+            if (f.supplierId) {
+              var existing = PendingOps.findById(state.suppliers, 'supplierId', f.supplierId);
+              var prevCopy = existing ? Object.assign({}, existing) : null;
               closeModal(); toast('Supplier saved.', 'success');
-              f.supplierId = (res && res.supplierId) || f.supplierId;
-              var isNew = upsertLocal(state.suppliers, 'supplierId', f);
-              if (isNew) pageState.supplier = 1e9;
-              Supplier.renderPage();
-            }).catch(function (err) { endSave(btn); showFormError('supplierFormError', err); });
+              f.supplierId = existing ? existing.supplierId : f.supplierId;
+              upsertLocal(state.suppliers, 'supplierId', f);
+              Supplier.renderPage(); syncSessionCache_();
+
+              PendingOps.trackWrite(function () {
+                return PendingOps.resolveId(f.supplierId).then(function (realId) {
+                  return callServer('apiSaveSupplier', state.token, Object.assign({}, f, { supplierId: realId }));
+                });
+              }).catch(function (err) {
+                if (prevCopy) {
+                  upsertLocal(state.suppliers, 'supplierId', prevCopy);
+                  Supplier.renderPage(); syncSessionCache_();
+                }
+                handleServerError(err);
+              });
+              return;
+            }
+
+            var tmpId = PendingOps.nextTempId('SUP');
+            f.supplierId = tmpId;
+            closeModal(); toast('Supplier saved.', 'success');
+            var isNew = upsertLocal(state.suppliers, 'supplierId', f);
+            if (isNew) pageState.supplier = 1e9;
+            Supplier.renderPage(); syncSessionCache_();
+
+            PendingOps.trackCreate(tmpId, state.suppliers, 'supplierId', function () {
+              return callServer('apiSaveSupplier', state.token, Object.assign({}, f, { supplierId: undefined }))
+                .then(function (res) { return res && res.supplierId; });
+            }, function () {
+              var viewEl = document.getElementById('view-suppliers');
+              if (viewEl && !viewEl.classList.contains('hidden')) Supplier.renderPage();
+            }, function (err) {
+              PendingOps.removeById(state.suppliers, 'supplierId', tmpId);
+              Supplier.renderPage(); syncSessionCache_();
+              handleServerError(err);
+            }).catch(function () { });
           });
         },
         remove: function (id) {
           if (!confirm('Remove this supplier?')) return;
-          callServer('apiDeleteSupplier', state.token, id).then(function () {
-            toast('Supplier removed.', 'success'); Supplier.load(true);
-          }).catch(handleServerError);
+          var snap = PendingOps.removeById(state.suppliers, 'supplierId', id);
+          Supplier.renderPage(); syncSessionCache_();
+          toast('Supplier removed.', 'success');
+
+          PendingOps.trackWrite(function () {
+            return PendingOps.resolveId(id).then(function (realId) {
+              return callServer('apiDeleteSupplier', state.token, realId);
+            });
+          }).catch(function (err) {
+            if (snap) {
+              PendingOps.restoreItem(state.suppliers, snap);
+              Supplier.renderPage(); syncSessionCache_();
+            }
+            handleServerError(err);
+          });
         }
       };
       pageState.supplier = 1;
       window.SupplierUI = {
-        edit: function (id) { Supplier.openForm(state.suppliers.find(function (x) { return x.supplierId === id; })); },
+        edit: function (id) { Supplier.openForm(PendingOps.findById(state.suppliers, 'supplierId', id)); },
         remove: function (id) { Supplier.remove(id); },
         add: function () { Supplier.openForm(); },
         gotoPage: function (n) { pageState.supplier = n; Supplier.renderPage(true); }
@@ -4358,28 +4848,92 @@
             '<div class="flex justify-end gap-2 pt-2"><button type="button" class="btn btn-outline" onclick="closeModal()">Cancel</button><button type="submit" class="btn btn-primary">Save User</button></div></form></div>');
           document.getElementById('userForm').addEventListener('submit', function (e) {
             e.preventDefault();
-            var btn = e.target.querySelector('button[type="submit"]');
-            if (!beginSave(btn)) return;
             document.getElementById('userFormError').classList.add('hidden');
             var f = { fullName: document.getElementById('u_name').value.trim(), username: document.getElementById('u_username').value.trim(), email: document.getElementById('u_email').value.trim().toLowerCase(), role: document.getElementById('u_role').value };
-            callServer('apiSaveUser', state.token, { userId: u ? u.userId : undefined, fullName: f.fullName, username: f.username, email: f.email, role: f.role, newPassword: document.getElementById('u_password').value })
-              .then(function (res) {
-                closeModal(); toast('User saved.', 'success');
-                if (!window._usersCache) window._usersCache = [];
-                var isNew = upsertLocal(window._usersCache, 'userId', { userId: (res && res.userId) || (u && u.userId), fullName: f.fullName, username: f.username, email: f.email, role: f.role, departmentId: '', status: u ? u.status : 'Active' });
-                state.users = window._usersCache;
-                if (isNew) pageState.users = 1e9;
-                Users.renderPage();
-              })
-              .catch(function (err) { endSave(btn); showFormError('userFormError', err); });
+            var newPwd = document.getElementById('u_password').value;
+            if (!f.fullName || !f.username || !f.role) { showFormError('userFormError', 'Username, full name, and role are required.'); return; }
+            if (f.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email)) { showFormError('userFormError', 'Email address looks invalid.'); return; }
+            if (!u && (!newPwd || newPwd.length < 6)) { showFormError('userFormError', 'A password of at least 6 characters is required for new users.'); return; }
+
+            if (!window._usersCache) window._usersCache = [];
+            var editId = u ? u.userId : '';
+            var dupUser = window._usersCache.some(function (x) {
+              return String(x.username || '').trim().toLowerCase() === f.username.toLowerCase() && String(x.userId || '') !== String(editId);
+            });
+            if (dupUser) { showFormError('userFormError', 'That username is already taken.'); return; }
+            if (f.email) {
+              var dupEmail = window._usersCache.some(function (x) {
+                return String(x.email || '').trim().toLowerCase() === f.email && String(x.userId || '') !== String(editId);
+              });
+              if (dupEmail) { showFormError('userFormError', 'That email is already linked to another account.'); return; }
+            }
+
+            if (u && u.userId) {
+              var existing = PendingOps.findById(window._usersCache, 'userId', u.userId);
+              var prevCopy = existing ? Object.assign({}, existing) : null;
+              closeModal(); toast('User saved.', 'success');
+              upsertLocal(window._usersCache, 'userId', { userId: existing ? existing.userId : u.userId, fullName: f.fullName, username: f.username, email: f.email, role: f.role, departmentId: '', status: existing ? existing.status : u.status });
+              state.users = window._usersCache;
+              Users.renderPage(); syncSessionCache_();
+
+              PendingOps.trackWrite(function () {
+                return PendingOps.resolveId(existing ? existing.userId : u.userId).then(function (realId) {
+                  return callServer('apiSaveUser', state.token, { userId: realId, fullName: f.fullName, username: f.username, email: f.email, role: f.role, newPassword: newPwd });
+                });
+              }).catch(function (err) {
+                if (prevCopy) {
+                  upsertLocal(window._usersCache, 'userId', prevCopy);
+                  state.users = window._usersCache;
+                  Users.renderPage(); syncSessionCache_();
+                }
+                handleServerError(err);
+              });
+              return;
+            }
+
+            var tmpId = PendingOps.nextTempId('USR');
+            closeModal(); toast('User saved.', 'success');
+            var isNew = upsertLocal(window._usersCache, 'userId', { userId: tmpId, fullName: f.fullName, username: f.username, email: f.email, role: f.role, departmentId: '', status: 'Active' });
+            state.users = window._usersCache;
+            if (isNew) pageState.users = 1e9;
+            Users.renderPage(); syncSessionCache_();
+
+            PendingOps.trackCreate(tmpId, window._usersCache, 'userId', function () {
+              return callServer('apiSaveUser', state.token, { fullName: f.fullName, username: f.username, email: f.email, role: f.role, newPassword: newPwd })
+                .then(function (res) { return res && res.userId; });
+            }, function () {
+              var viewEl = document.getElementById('view-users');
+              if (viewEl && !viewEl.classList.contains('hidden')) Users.renderPage();
+            }, function (err) {
+              PendingOps.removeById(window._usersCache, 'userId', tmpId);
+              state.users = window._usersCache;
+              Users.renderPage(); syncSessionCache_();
+              handleServerError(err);
+            }).catch(function () { });
           });
         },
         toggle: function (id, currentStatus) {
-          var next = currentStatus === 'Active' ? 'Inactive' : 'Active';
-          callServer('apiSetUserStatus', state.token, id, next).then(function () { toast('User status updated.', 'success'); Users.load(); }).catch(handleServerError);
+          var u = PendingOps.findById(window._usersCache || [], 'userId', id);
+          var prevStatus = u ? u.status : currentStatus;
+          var next = prevStatus === 'Active' ? 'Inactive' : 'Active';
+          if (u) u.status = next;
+          state.users = window._usersCache || [];
+          Users.renderPage(); syncSessionCache_();
+          toast('User status updated.', 'success');
+
+          PendingOps.trackWrite(function () {
+            return PendingOps.resolveId(id).then(function (realId) {
+              return callServer('apiSetUserStatus', state.token, realId, next);
+            });
+          }).catch(function (err) {
+            if (u) u.status = prevStatus;
+            state.users = window._usersCache || [];
+            Users.renderPage(); syncSessionCache_();
+            handleServerError(err);
+          });
         }
       };
-      window.UsersUI = { edit: function (id) { Users.openForm((window._usersCache || []).find(function (x) { return x.userId === id; })); }, toggle: function (id, status) { Users.toggle(id, status); }, add: function () { Users.openForm(); }, gotoPage: function (n) { pageState.users = n; Users.renderPage(); } };
+      window.UsersUI = { edit: function (id) { Users.openForm(PendingOps.findById(window._usersCache || [], 'userId', id)); }, toggle: function (id, status) { Users.toggle(id, status); }, add: function () { Users.openForm(); }, gotoPage: function (n) { pageState.users = n; Users.renderPage(); } };
       Object.assign(window.UsersUI, listControls('users', function () { Users.renderPage(); }));
 
       /* ---------------- Print Forms ---------------- */
